@@ -94,22 +94,22 @@ jobs:
 
       # On a failed build, keep the runner up for SSH so fixes can be tried with incremental rebuilds.
       # sshd is key-only, with the GitHub keys of whoever triggered the run; it is reached through a
-      # Cloudflare quick tunnel whose address is uploaded as the debug-ssh artifact
-      # (connect: ssh -o ProxyCommand="cloudflared access ssh --hostname %h" runner@<host>).
-      # The session ends when `touch ~/done` is run on the runner, or after 45 minutes.
+      # free Pinggy TCP tunnel (no account; 60-minute limit) whose address is uploaded as the debug-ssh
+      # artifact ("user host port"). The session ends when `touch ~/done` is run, or after 45 minutes.
       - name: Start debug session
         if: failure()
         timeout-minutes: 5
         run: |
-          brew install cloudflared >/dev/null
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           curl -fsSL "https://github.com/${GITHUB_ACTOR}.keys" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
           printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-keys-only.conf >/dev/null
           sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || sudo systemsetup -f -setremotelogin on
           until nc -z localhost 22; do sleep 1; done
-          nohup cloudflared tunnel --no-autoupdate --url ssh://localhost:22 > "$RUNNER_TEMP/cloudflared.log" 2>&1 &
-          until HOST=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$RUNNER_TEMP/cloudflared.log" | head -1 | cut -c9-) && [ -n "$HOST" ]; do sleep 2; done
-          echo "$(whoami)@$HOST" > debug-ssh.txt
+          nohup ssh -p 443 -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R0:localhost:22 tcp@a.pinggy.io > "$RUNNER_TEMP/pinggy.log" 2>&1 &
+          until URL=$(grep -oE 'tcp://[a-z0-9.-]+:[0-9]+' "$RUNNER_TEMP/pinggy.log" | head -1) && [ -n "$URL" ]; do sleep 2; done
+          HP=${URL#tcp://}
+          echo "$(whoami) ${HP%:*} ${HP##*:}" > debug-ssh.txt
+          cat debug-ssh.txt
 
       - name: Upload debug session address
         if: failure()
