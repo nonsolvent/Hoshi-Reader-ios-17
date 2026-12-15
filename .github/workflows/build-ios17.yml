@@ -8,6 +8,9 @@ on:
     branches: [ios17]
   workflow_dispatch:
 
+permissions:
+  contents: write   # publish the .ipa as a pre-release (downloadable without logging in)
+
 jobs:
   build:
     runs-on: macos-26
@@ -30,8 +33,9 @@ jobs:
 
       - name: Resolve Swift packages
         run: |
+          set -o pipefail
           xcodebuild -resolvePackageDependencies -project "$PROJECT" -scheme "$SCHEME" \
-            -clonedSourcePackagesDirPath "$PKGS"
+            -clonedSourcePackagesDirPath "$PKGS" 2>&1 | tee build.log
 
       - name: Let hoshidicts build for iOS 17
         run: |
@@ -48,8 +52,19 @@ jobs:
             -disableAutomaticPackageResolution -skipPackageUpdates \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            2>&1 | tee build.log | grep -E "error:|warning: .*(iOS 1[78]|available)|BUILD (SUCCEEDED|FAILED)" || true
+            2>&1 | tee -a build.log | grep -E "error:|warning: .*(iOS 1[78]|available)|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Report compiler errors as annotations
+        if: failure()
+        run: |
+          # Annotations are readable through the public API, unlike job logs.
+          touch build.log; grep -E "^/.*: error: " build.log | sed -E "s#^$GITHUB_WORKSPACE/##" | sort -u | head -40 | \
+            while IFS= read -r line; do
+              file=$(echo "$line" | cut -d: -f1); ln=$(echo "$line" | cut -d: -f2); msg=$(echo "$line" | cut -d: -f5-)
+              echo "::error file=$file,line=$ln::$msg"
+            done
+          grep -E "error:" build.log | grep -vE "^/.*: error: " | sort -u | head -10 | sed 's/^/::error::/'
 
       - name: Upload build log
         if: always()
@@ -81,3 +96,12 @@ jobs:
         with:
           name: HoshiReader-ios17-ipa
           path: HoshiReader-ios17.ipa
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios17-build-${{ github.run_number }}"
+          gh release create "$TAG" HoshiReader-ios17.ipa --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "iOS 17 build ${{ github.run_number }}" \
+            --notes "Fakesigned build of ${GITHUB_SHA::7} for jailbroken devices with AppSync Unified. Not signed by Apple."
