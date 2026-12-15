@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26-intel  # Xcode 26.6 (Swift 6.3); GitHub has no Xcode 27, hence NO_IOS27_SDK below
+    runs-on: macos-26  # Apple Silicon; Xcode 26.x (Swift 6.3); GitHub has no Xcode 27, hence NO_IOS27_SDK below
     timeout-minutes: 120
     env:
       PROJECT: Hoshi Reader.xcodeproj
@@ -93,14 +93,30 @@ jobs:
           if-no-files-found: ignore
 
       # On a failed build, keep the runner up for SSH so fixes can be tried with incremental rebuilds.
-      # Only the GitHub keys of whoever triggered the run can connect; it ends if nobody connects within 10 minutes.
-      - name: Debug session on failure
+      # Only the GitHub keys of whoever triggered the run can log in. The address is uploaded as the
+      # tmate-ssh artifact; the session ends when `touch ~/done` is run in it, or after 45 minutes.
+      - name: Start debug session
         if: failure()
-        timeout-minutes: 50
-        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113  # v3.24
+        run: |
+          brew install tmate >/dev/null
+          curl -fsSL "https://github.com/${GITHUB_ACTOR}.keys" > "$RUNNER_TEMP/keys"
+          tmate -a "$RUNNER_TEMP/keys" -S "$RUNNER_TEMP/tmate.sock" new-session -d
+          tmate -S "$RUNNER_TEMP/tmate.sock" wait tmate-ready
+          tmate -S "$RUNNER_TEMP/tmate.sock" display -p '#{tmate_ssh}' > tmate-ssh.txt
+
+      - name: Upload debug session address
+        if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          limit-access-to-actor: true
-          connect-timeout-seconds: 600
+          name: tmate-ssh
+          path: tmate-ssh.txt
+          if-no-files-found: ignore
+
+      - name: Wait for debug session
+        if: failure()
+        timeout-minutes: 45
+        run: |
+          while [ ! -e ~/done ] && tmate -S "$RUNNER_TEMP/tmate.sock" has-session 2>/dev/null; do sleep 10; done
 
       - name: Fakesign with ldid
         run: |
