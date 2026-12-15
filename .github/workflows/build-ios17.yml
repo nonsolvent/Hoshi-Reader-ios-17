@@ -56,6 +56,8 @@ jobs:
           tail -2 "$H"
 
       - name: Build (unsigned)
+        # C++ interop's extra operator overloads push some SwiftUI expressions past Swift 6.3's type-checker limits
+        # (defaults: 1M scopes, 64M trail steps, 564 MB); raised 8x so they compile unchanged.
         run: |
           set -o pipefail
           xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
@@ -65,6 +67,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) NO_IOS27_SDK' \
+            OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -solver-scope-threshold=8388608 -Xfrontend -solver-trail-threshold=536870912 -Xfrontend -solver-memory-threshold=2147483648' \
             2>&1 | tee -a build.log | grep -E "error:|warning: .*(iOS 1[78]|available)|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
