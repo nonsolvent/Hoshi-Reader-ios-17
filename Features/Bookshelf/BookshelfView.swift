@@ -50,11 +50,17 @@ struct BookshelfView: View {
                             }
 #endif
                             return ShelfGeometry(width: proxy.size.width, fold: nil)
-                        } action: { old, new in
-                            let oldLeading: CGFloat? = old.fold?.leading
-                            let newLeading: CGFloat? = new.fold?.leading
-                            let moved: Bool = oldLeading != nil && newLeading != nil && oldLeading != newLeading
-                            withAnimation(isShelfVisible && !moved && old.width == new.width ? .snappy : nil) {
+                        } action: { (old: ShelfGeometry, new: ShelfGeometry) in
+                            // Unwrapped and split up: C++ interop's extra operator overloads make the type checker time out on the one-line form.
+                            var moved = false
+                            if let oldLeading = old.fold?.leading, let newLeading = new.fold?.leading {
+                                moved = oldLeading != newLeading
+                            }
+                            var animated = isShelfVisible && !moved
+                            if old.width != new.width {
+                                animated = false
+                            }
+                            withAnimation(animated ? Animation.snappy : nil) {
                                 fold = new.fold
                             }
                         }
