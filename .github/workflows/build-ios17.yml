@@ -93,30 +93,37 @@ jobs:
           if-no-files-found: ignore
 
       # On a failed build, keep the runner up for SSH so fixes can be tried with incremental rebuilds.
-      # Only the GitHub keys of whoever triggered the run can log in. The address is uploaded as the
-      # tmate-ssh artifact; the session ends when `touch ~/done` is run in it, or after 45 minutes.
+      # sshd is key-only, with the GitHub keys of whoever triggered the run; it is reached through a
+      # Cloudflare quick tunnel whose address is uploaded as the debug-ssh artifact
+      # (connect: ssh -o ProxyCommand="cloudflared access ssh --hostname %h" runner@<host>).
+      # The session ends when `touch ~/done` is run on the runner, or after 45 minutes.
       - name: Start debug session
         if: failure()
+        timeout-minutes: 5
         run: |
-          brew install tmate >/dev/null
-          curl -fsSL "https://github.com/${GITHUB_ACTOR}.keys" > "$RUNNER_TEMP/keys"
-          tmate -a "$RUNNER_TEMP/keys" -S "$RUNNER_TEMP/tmate.sock" new-session -d
-          tmate -S "$RUNNER_TEMP/tmate.sock" wait tmate-ready
-          tmate -S "$RUNNER_TEMP/tmate.sock" display -p '#{tmate_ssh}' > tmate-ssh.txt
+          brew install cloudflared >/dev/null
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          curl -fsSL "https://github.com/${GITHUB_ACTOR}.keys" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+          printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-keys-only.conf >/dev/null
+          sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || sudo systemsetup -f -setremotelogin on
+          until nc -z localhost 22; do sleep 1; done
+          nohup cloudflared tunnel --no-autoupdate --url ssh://localhost:22 > "$RUNNER_TEMP/cloudflared.log" 2>&1 &
+          until HOST=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$RUNNER_TEMP/cloudflared.log" | head -1 | cut -c9-) && [ -n "$HOST" ]; do sleep 2; done
+          echo "$(whoami)@$HOST" > debug-ssh.txt
 
       - name: Upload debug session address
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: tmate-ssh
-          path: tmate-ssh.txt
+          name: debug-ssh
+          path: debug-ssh.txt
           if-no-files-found: ignore
 
       - name: Wait for debug session
         if: failure()
         timeout-minutes: 45
         run: |
-          while [ ! -e ~/done ] && tmate -S "$RUNNER_TEMP/tmate.sock" has-session 2>/dev/null; do sleep 10; done
+          until [ -e ~/done ]; do sleep 10; done
 
       - name: Fakesign with ldid
         run: |
