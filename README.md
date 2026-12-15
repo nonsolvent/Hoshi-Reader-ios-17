@@ -44,7 +44,9 @@ On a semi-tethered jailbreak, apps installed this way won't open after a full re
 | Opening a bookshelf | Zoom transition | Standard push transition |
 | Reading-time chart paging | Scroll phase and geometry tracking | Scroll-position binding |
 
-Everything newer than iOS 18 was already behind availability checks upstream and is unchanged. On iOS 18 and later this build behaves like upstream.
+iOS 26 features, such as Liquid Glass, were already behind availability checks upstream and are unchanged.
+
+GitHub's Macs only have Xcode 26, so the release builds set `NO_IOS27_SDK`, which skips the code that needs the iOS 27 SDK (foldable and split-screen layout in the reader, bookshelf and statistics). The code is still there: building with Xcode 27 and without the flag includes it as upstream does. On iOS 18 to 26 the release builds behave like upstream.
 
 ## Building
 

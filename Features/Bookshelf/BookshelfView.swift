@@ -44,9 +44,11 @@ struct BookshelfView: View {
                 ZStack {
                     Color.clear
                         .onGeometryChange(for: ShelfGeometry.self) { proxy in
+#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
                             if #available(iOS 27.1, *), let region = proxy.reservedRegions(kind: .division).first(where: { $0.isActive && $0.frame.height > $0.frame.width }) {
                                 return ShelfGeometry(width: proxy.size.width, fold: ShelfFold(width: proxy.size.width, frame: region.frame))
                             }
+#endif
                             return ShelfGeometry(width: proxy.size.width, fold: nil)
                         } action: { old, new in
                             let moved = old.fold != nil && new.fold != nil && old.fold?.leading != new.fold?.leading

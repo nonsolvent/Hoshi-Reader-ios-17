@@ -141,9 +141,11 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
         if #available(iOS 26.0, *) {
             item.sharesBackground = false
         }
+#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.0, *) {
             item.visibilityPriority = .high
         }
+#endif
         return item
     }()
     private lazy var doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [unowned self] _ in
@@ -259,11 +261,13 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     @available(iOS 26.0, *)
     override func updateProperties() {
         super.updateProperties()
+#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.1, *), traitCollection.verticalBarEdge != .unspecified {
             navigationItem.navigationBarMinimization.minimizationBehavior = .onScrollDown
             navigationItem.navigationBarMinimization.restorationBehavior = .atScrollEdge
             navigationItem.navigationBarMinimization.safeAreaAdjustment = .disabled
         }
+#endif
     }
     
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
