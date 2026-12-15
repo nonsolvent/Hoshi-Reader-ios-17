@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15  # Apple Silicon; the same pool mokuromanager uses
     timeout-minutes: 60
     env:
       PROJECT: Hoshi Reader.xcodeproj
