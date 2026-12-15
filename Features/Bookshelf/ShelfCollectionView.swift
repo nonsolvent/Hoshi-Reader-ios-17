@@ -59,10 +59,15 @@ struct ShelfCollectionView: UIViewControllerRepresentable {
         }
         
         if foldChanged {
-            context.animate {
+            let relayout = {
                 for case let shelf as ShelfCollectionViewController in navigation.viewControllers {
                     shelf.relayout()
                 }
+            }
+            if #available(iOS 18.0, *) {
+                context.animate(changes: relayout)
+            } else {
+                relayout()
             }
         }
     }

@@ -221,7 +221,7 @@ struct DictionarySearchView: View {
         }
         .toolbar(backCount > 0 || forwardCount > 0 ? .hidden : .visible, for: .tabBar)
         .searchable(text: $query, isPresented: $isSearchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(verbatim: ""))
-        .searchFocused($searchFocused)
+        .searchFocusedIfAvailable($searchFocused)
         .textInputAutocapitalization(.never)
         .onSubmit(of: .search) {
             searchFocused = false
@@ -594,5 +594,17 @@ fileprivate struct SearchResetInset: View {
         self.isRefreshing = isRefreshing
         self.isDragging = isDragging
         self.isResettingTextField = isResettingTextField
+    }
+}
+
+private extension View {
+    /// `searchFocused(_:)` is iOS 18+.
+    @ViewBuilder
+    func searchFocusedIfAvailable(_ binding: FocusState<Bool>.Binding) -> some View {
+        if #available(iOS 18.0, *) {
+            searchFocused(binding)
+        } else {
+            self
+        }
     }
 }

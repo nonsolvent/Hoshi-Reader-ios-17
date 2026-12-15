@@ -57,7 +57,7 @@ struct AppearanceView: View {
                     
                     NavigationLink {
                         FontList(userConfig: userConfig)
-                            .containerBackground(.clear, for: .navigation)
+                            .clearNavigationContainerBackground()
                             .toolbar { dismissButton }
                     } label: {
                         LabeledContent("Font", value: userConfig.selectedFont)
@@ -125,7 +125,7 @@ struct AppearanceView: View {
                             }
                         }
                         .navigationTitle("Advanced")
-                        .containerBackground(.clear, for: .navigation)
+                        .clearNavigationContainerBackground()
                         .toolbar { dismissButton }
                     } label: {
                         LabeledContent("Advanced") {
@@ -210,7 +210,7 @@ struct AppearanceView: View {
                                 }
                             }
                             .navigationTitle("Paragraph Mode")
-                            .containerBackground(.clear, for: .navigation)
+                            .clearNavigationContainerBackground()
                             .toolbar { dismissButton }
                         } label: {
                             LabeledContent("Paragraph Mode") {
@@ -371,7 +371,7 @@ struct AppearanceView: View {
                             }
                         }
                         .navigationTitle("Popup")
-                        .containerBackground(.clear, for: .navigation)
+                        .clearNavigationContainerBackground()
                         .toolbar { dismissButton }
                     }
                 }
@@ -530,5 +530,17 @@ struct SteppedSlider: View {
         .buttonStyle(.borderless)
         .buttonRepeatBehavior(.enabled)
         .foregroundStyle(.secondary)
+    }
+}
+
+private extension View {
+    /// `containerBackground(_:for: .navigation)` is iOS 18+.
+    @ViewBuilder
+    func clearNavigationContainerBackground() -> some View {
+        if #available(iOS 18.0, *) {
+            containerBackground(.clear, for: .navigation)
+        } else {
+            self
+        }
     }
 }
