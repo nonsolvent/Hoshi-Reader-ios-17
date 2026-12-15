@@ -56,7 +56,7 @@ struct BookshelfView: View {
                     ShelfCollectionView(
                         viewModel: viewModel,
                         fold: fold,
-                        onRefresh: userConfig.enableSync && GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider) ? { await viewModel.loadGoogleDriveBooks() } : nil,
+                        onRefresh: shelfRefresh,
                         onSelect: openBook,
                         onMatch: { sasayakiBook = $0 },
                         onSelectingChange: { selecting in
@@ -78,7 +78,7 @@ struct BookshelfView: View {
                     isShelfVisible = true
                     viewModel.loadBooks()
                     Task {
-                        if userConfig.enableSync && GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider) && !didLoadGDrive {
+                        if userConfig.enableSync, GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider), !didLoadGDrive {
                             await viewModel.loadGoogleDriveBooks(suppressOfflineErrors: true)
                             didLoadGDrive = true
                         }
@@ -164,7 +164,7 @@ struct BookshelfView: View {
                 .navigationSplitViewStyle(.balanced)
                 .ignoresSafeArea(edges: .top)
                 .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-                    if sizeClass == .regular && settingsRoute == nil {
+                    if sizeClass == .regular, settingsRoute == nil {
                         settingsRoute = .appearance
                     }
                 }
@@ -207,7 +207,7 @@ struct BookshelfView: View {
         }
         .onChange(of: pendingImportURL) { _, url in
             if let url {
-                if url.pathExtension == "colpkg" || url.pathExtension == "apkg" {
+                if ["colpkg", "apkg"].contains(url.pathExtension) {
                     do {
                         try AnkiSyncManager.shared.importBackup(from: url)
                     } catch {
@@ -294,6 +294,14 @@ nonisolated private struct ShelfGeometry: Equatable {
 }
 
 private extension BookshelfView {
+    // Kept out of `body` for the same reason as shelfGeometryChanged below.
+    var shelfRefresh: (() async -> Void)? {
+        guard userConfig.enableSync, GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider) else {
+            return nil
+        }
+        return { await viewModel.loadGoogleDriveBooks() }
+    }
+
     // Kept out of `body`: inside it, Swift 6.3 with C++ interop times out type-checking this logic.
     func shelfGeometryChanged(from old: ShelfGeometry, to new: ShelfGeometry) {
         var moved = false
