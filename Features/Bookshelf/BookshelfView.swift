@@ -40,7 +40,7 @@ struct BookshelfView: View {
             }
             selectedTab = newTab
         })) {
-            Tab("Books", systemImage: "books.vertical", value: 0) {
+            Group {
                 ZStack {
                     Color.clear
                         .onGeometryChange(for: ShelfGeometry.self) { proxy in
@@ -95,8 +95,10 @@ struct BookshelfView: View {
                     SasayakiMatchView(book: book, viewModel: viewModel)
                 }
             }
+            .tabItem { Label("Books", systemImage: "books.vertical") }
+            .tag(0)
             
-            Tab("Dictionary", systemImage: "character.magnify.ja", value: 1) {
+            Group {
                 NavigationStack {
                     DictionarySearchView(
                         initialQuery: dictionaryRoute.query,
@@ -105,12 +107,16 @@ struct BookshelfView: View {
                     .id(dictionaryRoute.id)
                 }
             }
+            .tabItem { Label("Dictionary", systemImage: "character.magnify.ja") }
+            .tag(1)
             
-            Tab("Statistics", systemImage: "chart.bar.xaxis", value: 2) {
+            Group {
                 StatisticsView()
             }
+            .tabItem { Label("Statistics", systemImage: "chart.bar.xaxis") }
+            .tag(2)
             
-            Tab("Settings", systemImage: "gearshape", value: 3) {
+            Group {
                 NavigationSplitView(columnVisibility: .constant(.all)) {
                     List(selection: $settingsRoute) {
                         NavigationLink(value: SettingsRoute.dictionaries) {
@@ -164,6 +170,8 @@ struct BookshelfView: View {
                     }
                 }
             }
+            .tabItem { Label("Settings", systemImage: "gearshape") }
+            .tag(3)
         }
         .onChange(of: selectedBook) { old, new in
             if let book = new {

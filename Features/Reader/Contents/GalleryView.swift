@@ -25,7 +25,7 @@ struct GalleryView: View {
                     FullscreenImageView(url: images[position ?? 0], backgroundColor: backgroundColor) {
                         showsViewer = false
                     }
-                    .navigationTransition(.zoom(sourceID: position ?? 0, in: namespace))
+                    .zoomTransition(sourceID: position ?? 0, in: namespace)
                 }
         }
     }
@@ -41,7 +41,7 @@ struct GalleryView: View {
                         } placeholder: {
                             Color.clear
                         }
-                        .matchedTransitionSource(id: index, in: namespace)
+                        .zoomTransitionSource(id: index, in: namespace)
                         .padding(.horizontal, 16)
                         .containerRelativeFrame(.horizontal)
                         .onTapGesture {
@@ -64,6 +64,27 @@ struct GalleryView: View {
             GalleryStrip(images: images, selection: Binding { current } set: { position = $0 })
         }
         .padding(.bottom, 8)
+    }
+}
+
+private extension View {
+    /// iOS 18+: zoom from the tapped image. iOS 17: the default full-screen cover transition.
+    @ViewBuilder
+    func zoomTransition(sourceID: Int, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) {
+            navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func zoomTransitionSource(id: Int, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) {
+            matchedTransitionSource(id: id, in: namespace)
+        } else {
+            self
+        }
     }
 }
 

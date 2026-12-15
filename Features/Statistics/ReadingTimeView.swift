@@ -69,25 +69,13 @@ struct ReadingTimeView: View {
                     .defaultScrollAnchor(.trailing)
                     .scrollPosition(id: Binding {
                         viewModel.referenceDate
-                    } set: { _ in })
-                    .onScrollPhaseChange { _, phase in
-                        isIdle = phase == .idle
-                        didScroll = didScroll || !isIdle
-                        commitScroll()
-                    }
-                    .onScrollGeometryChange(for: Date?.self) { geometry in
-                        let width = geometry.containerSize.width
-                        let offset = geometry.contentOffset.x + geometry.contentInsets.leading
-                        guard width > 0, abs(offset.remainder(dividingBy: width)) < 0.5 else {
-                            return nil
+                    } set: { date in
+                        // iOS 17 has no scroll-phase callbacks: take the page the view settles on.
+                        if #unavailable(iOS 18.0), let date {
+                            viewModel.referenceDate = date
                         }
-                        let dates = viewModel.referenceDates
-                        let index = Int((offset / width).rounded())
-                        return dates.indices.contains(index) ? dates[index] : nil
-                    } action: { _, date in
-                        settledDate = date
-                        commitScroll()
-                    }
+                    })
+                    .modifier(ScrollSettleTracking(parent: self))
                 }
             }
             .frame(height: 128)
@@ -96,6 +84,29 @@ struct ReadingTimeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     
+    @available(iOS 18.0, *)
+    fileprivate func scrollSettleTracking<V: View>(_ content: V) -> some View {
+        content
+            .onScrollPhaseChange { _, phase in
+                isIdle = phase == .idle
+                didScroll = didScroll || !isIdle
+                commitScroll()
+            }
+            .onScrollGeometryChange(for: Date?.self) { geometry in
+                let width = geometry.containerSize.width
+                let offset = geometry.contentOffset.x + geometry.contentInsets.leading
+                guard width > 0, abs(offset.remainder(dividingBy: width)) < 0.5 else {
+                    return nil
+                }
+                let dates = viewModel.referenceDates
+                let index = Int((offset / width).rounded())
+                return dates.indices.contains(index) ? dates[index] : nil
+            } action: { _, date in
+                settledDate = date
+                commitScroll()
+            }
+    }
+
     private func commitScroll() {
         guard isIdle, didScroll, let settledDate else {
             return
@@ -212,6 +223,19 @@ struct ReadingTimeView: View {
             Text("\(percent)% from previous year")
         case .all:
             Text("")
+        }
+    }
+}
+
+/// iOS 18+: commit the chart page when scrolling settles. iOS 17: handled by the scroll-position binding.
+private struct ScrollSettleTracking: ViewModifier {
+    let parent: ReadingTimeView
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            parent.scrollSettleTracking(content)
+        } else {
+            content
         }
     }
 }

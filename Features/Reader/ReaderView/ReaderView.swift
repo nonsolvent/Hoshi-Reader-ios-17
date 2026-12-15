@@ -155,6 +155,7 @@ private struct BookLoadFailedView: View {
     }
 }
 
+@available(iOS 18.0, *)
 struct ReaderSheetSizing: PresentationSizing {
     let container: CGSize
     
@@ -162,6 +163,18 @@ struct ReaderSheetSizing: PresentationSizing {
         var size = FormPresentationSizing.form.proposedSize(for: root, context: context)
         size.height = container.width > container.height ? container.height : container.height * 0.8
         return size
+    }
+}
+
+extension View {
+    /// iOS 18+: custom sheet size. iOS 17: the sheet's own detents apply.
+    @ViewBuilder
+    func readerSheetSizing(container: CGSize) -> some View {
+        if #available(iOS 18.0, *) {
+            presentationSizing(ReaderSheetSizing(container: container))
+        } else {
+            self
+        }
     }
 }
 
@@ -632,11 +645,11 @@ struct ReaderView: View {
             case .appearance:
                 AppearanceView(userConfig: userConfig, showDismiss: true)
                     .presentationDetents([.medium])
-                    .presentationSizing(ReaderSheetSizing(container: size))
+                    .readerSheetSizing(container: size)
                     .preferredColorScheme(readerTheme)
             case .contents:
                 ContentsSheet(viewModel: viewModel, readerTheme: readerTheme, backgroundColor: readerBackgroundColor)
-                    .presentationSizing(ReaderSheetSizing(container: size))
+                    .readerSheetSizing(container: size)
             case .statistics:
                 StatisticsSheet(viewModel: viewModel)
                     .presentationDetents([.medium, .large])
@@ -647,7 +660,7 @@ struct ReaderView: View {
                     viewModel.activeSheet = nil
                 }
                 .presentationDetents([.medium])
-                .presentationSizing(ReaderSheetSizing(container: size))
+                .readerSheetSizing(container: size)
             }
         }
         .task(id: viewModel.isTracking) {

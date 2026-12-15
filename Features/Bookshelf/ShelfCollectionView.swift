@@ -519,12 +519,15 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
             shelf.setEditing(true, animated: false)
         }
         
-        shelf.preferredTransition = .zoom { [weak self] _ in
-            guard let self, let item = dataSource.snapshot().itemIdentifiers.first(where: { $0.shelf == section.id }), let indexPath = dataSource.indexPath(for: item) else {
-                return nil
+        // iOS 18+: zoom from the shelf cell. iOS 17: the standard push transition.
+        if #available(iOS 18.0, *) {
+            shelf.preferredTransition = .zoom { [weak self] _ in
+                guard let self, let item = dataSource.snapshot().itemIdentifiers.first(where: { $0.shelf == section.id }), let indexPath = dataSource.indexPath(for: item) else {
+                    return nil
+                }
+
+                return collectionView.cellForItem(at: indexPath)?.contentView
             }
-            
-            return collectionView.cellForItem(at: indexPath)?.contentView
         }
         
         navigationController!.pushViewController(shelf, animated: true)
