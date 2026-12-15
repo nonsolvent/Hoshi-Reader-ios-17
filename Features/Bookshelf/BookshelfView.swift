@@ -51,7 +51,9 @@ struct BookshelfView: View {
 #endif
                             return ShelfGeometry(width: proxy.size.width, fold: nil)
                         } action: { old, new in
-                            let moved = old.fold != nil && new.fold != nil && old.fold?.leading != new.fold?.leading
+                            let oldLeading: CGFloat? = old.fold?.leading
+                            let newLeading: CGFloat? = new.fold?.leading
+                            let moved: Bool = oldLeading != nil && newLeading != nil && oldLeading != newLeading
                             withAnimation(isShelfVisible && !moved && old.width == new.width ? .snappy : nil) {
                                 fold = new.fold
                             }

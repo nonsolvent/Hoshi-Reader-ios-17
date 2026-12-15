@@ -1287,9 +1287,11 @@ nonisolated struct ShelfFold: Equatable {
     }
     
     func columns(spacing: CGFloat) -> (widths: [CGFloat], gaps: [CGFloat]) {
-        let widths = [0, 1].flatMap { page in
-            Array(repeating: (spans[page] - CGFloat(counts[page] - 1) * spacing) / CGFloat(counts[page]), count: counts[page])
+        let widths: [CGFloat] = [0, 1].flatMap { (page: Int) -> [CGFloat] in
+            let width: CGFloat = (spans[page] - CGFloat(counts[page] - 1) * spacing) / CGFloat(counts[page])
+            return Array(repeating: width, count: counts[page])
         }
-        return (widths, (1..<widths.count).map { $0 == counts[0] ? gap + 32 : spacing })
+        let gaps: [CGFloat] = (1..<widths.count).map { (index: Int) -> CGFloat in index == counts[0] ? gap + 32 : spacing }
+        return (widths, gaps)
     }
 }
