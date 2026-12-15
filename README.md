@@ -1,6 +1,6 @@
 # Hoshi Reader for iOS 17
 
-An **unofficial** build of [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader), the Japanese EPUB reader with Yomitan dictionary support by [Manhhao](https://github.com/Manhhao), lowered to run on **iOS 17**.
+A fork of [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader), the Japanese EPUB reader with Yomitan dictionary support by [Manhhao](https://github.com/Manhhao), that runs on **iOS 17**. It is maintained independently and is not affiliated with or endorsed by the original author.
 
 It is the same app: no features were added or removed. The only changes are the ones needed for iOS 17 to install and run it. For the app itself (features, screenshots, help), see the [upstream README](https://github.com/Manhhao/Hoshi-Reader#readme).
 
