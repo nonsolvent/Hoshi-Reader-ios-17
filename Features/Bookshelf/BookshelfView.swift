@@ -164,7 +164,7 @@ struct BookshelfView: View {
                 .navigationSplitViewStyle(.balanced)
                 .ignoresSafeArea(edges: .top)
                 .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-                    if sizeClass == .regular, settingsRoute == nil {
+                    if case .regular? = sizeClass, case nil = settingsRoute {  // `if case`: C++ interop makes `==` on optionals untypeable here
                         settingsRoute = .appearance
                     }
                 }
@@ -185,7 +185,7 @@ struct BookshelfView: View {
                 if !presented {
                     selectedBook = nil
                 }
-            } else if old != nil {
+            } else if case .some = old {
                 viewModel.loadBooks()
                 readerWindow.dismiss()
             }

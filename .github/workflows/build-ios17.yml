@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26-intel  # Xcode 26.6 (Swift 6.3); GitHub has no Xcode 27, hence NO_IOS27_SDK below
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       PROJECT: Hoshi Reader.xcodeproj
       SCHEME: Hoshi Reader
@@ -91,6 +91,16 @@ jobs:
           name: build-log
           path: build.log
           if-no-files-found: ignore
+
+      # On a failed build, keep the runner up for SSH so fixes can be tried with incremental rebuilds.
+      # Only the GitHub keys of whoever triggered the run can connect; it ends if nobody connects within 10 minutes.
+      - name: Debug session on failure
+        if: failure()
+        timeout-minutes: 50
+        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113  # v3.24
+        with:
+          limit-access-to-actor: true
+          connect-timeout-seconds: 600
 
       - name: Fakesign with ldid
         run: |
