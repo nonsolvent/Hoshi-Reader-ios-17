@@ -51,6 +51,7 @@ jobs:
           grep -n "platforms" "$F"
           # Swift 6.2/6.3 can't construct a filled std::optional (used under NO_IOS27_SDK in LookupEngine.swift)
           H="$PKGS/checkouts/hoshidicts/include/hoshidicts/lookup.hpp"
+          chmod u+w "$H"  # SwiftPM checkouts are read-only
           printf '\ninline std::optional<std::string> hoshi_optional_string(const std::string& s) { return s; }\n' >> "$H"
           tail -2 "$H"
 
