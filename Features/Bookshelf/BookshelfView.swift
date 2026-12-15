@@ -51,18 +51,7 @@ struct BookshelfView: View {
 #endif
                             return ShelfGeometry(width: proxy.size.width, fold: nil)
                         } action: { (old: ShelfGeometry, new: ShelfGeometry) in
-                            // Unwrapped and split up: C++ interop's extra operator overloads make the type checker time out on the one-line form.
-                            var moved = false
-                            if let oldLeading = old.fold?.leading, let newLeading = new.fold?.leading {
-                                moved = oldLeading != newLeading
-                            }
-                            var animated = isShelfVisible && !moved
-                            if old.width != new.width {
-                                animated = false
-                            }
-                            withAnimation(animated ? Animation.snappy : nil) {
-                                fold = new.fold
-                            }
+                            shelfGeometryChanged(from: old, to: new)
                         }
                     ShelfCollectionView(
                         viewModel: viewModel,
@@ -302,4 +291,21 @@ private struct DictionaryRoute {
 nonisolated private struct ShelfGeometry: Equatable {
     let width: CGFloat
     let fold: ShelfFold?
+}
+
+private extension BookshelfView {
+    // Kept out of `body`: inside it, Swift 6.3 with C++ interop times out type-checking this logic.
+    func shelfGeometryChanged(from old: ShelfGeometry, to new: ShelfGeometry) {
+        var moved = false
+        if let oldLeading = old.fold?.leading, let newLeading = new.fold?.leading {
+            moved = oldLeading != newLeading
+        }
+        var animation: Animation? = nil
+        if isShelfVisible && !moved && old.width == new.width {
+            animation = .snappy
+        }
+        withAnimation(animation) {
+            fold = new.fold
+        }
+    }
 }
