@@ -1268,7 +1268,7 @@ nonisolated struct ShelfFold: Equatable {
     
     func fitting(minimum: CGFloat, spacing: CGFloat) -> ShelfFold {
         let counts = spans.map { max(1, Int(($0 + spacing) / (minimum + spacing))) }
-        let width = zip(spans, counts).map { ($0 - CGFloat($1 - 1) * spacing) / CGFloat($1) }.min()!
+        let width = zip(spans, counts).map { (span: CGFloat, count: Int) -> CGFloat in (span - CGFloat(count - 1) * spacing) / CGFloat(count) }.min()!
         
         var fold = self
         fold.counts = counts

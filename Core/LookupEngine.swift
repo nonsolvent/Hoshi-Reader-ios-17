@@ -66,7 +66,11 @@ class LookupEngine {
         var options = LookupOptions()
         options.frequency_order = config.frequencySortOrder.lookupFrequencyOrder
         if config.frequencySortOrder.usesDictionary && !config.frequencySortDictionary.isEmpty {
+#if NO_IOS27_SDK  // Swift 6.2/6.3 can't build a filled std::optional; the workflow adds this helper to hoshidicts
+            options.frequency_dictionary = hoshi_optional_string(std.string(config.frequencySortDictionary))
+#else
             options.frequency_dictionary = .init(std.string(config.frequencySortDictionary))
+#endif
         }
         return Array(bundle.lookup.lookup(std.string(str), Int32(maxResults), scanLength, options))
     }
