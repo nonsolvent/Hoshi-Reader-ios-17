@@ -6,6 +6,7 @@ name: Build iOS 17 IPA (fakesigned)
 on:
   push:
     branches: [ios17]
+    paths-ignore: ['README.md']
   workflow_dispatch:
 
 permissions:

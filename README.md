@@ -1,88 +1,64 @@
-<div align="center">
+# Hoshi Reader for iOS 17
 
-# Hoshi Reader
+An **unofficial** build of [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader), the Japanese EPUB reader with Yomitan dictionary support by [Manhhao](https://github.com/Manhhao), lowered to run on **iOS 17**.
 
-![Language](https://img.shields.io/github/languages/top/Manhhao/Hoshi-Reader)
-![Platform](https://img.shields.io/badge/platform-iOS-lightgrey)
-![License](https://img.shields.io/github/license/Manhhao/Hoshi-Reader)
+It is the same app: no features were added or removed. The only changes are the ones needed for iOS 17 to install and run it. For the app itself (features, screenshots, help), see the [upstream README](https://github.com/Manhhao/Hoshi-Reader#readme).
 
-Hoshi Reader is a lightweight Japanese EPUB reader with Yomitan dictionary support, made for immersion learning.
-<p align="center">
-    <img src="Pictures/books.PNG" width="25%" alt="books">
-    <img src="Pictures/reader.PNG" width="25%" alt="reader">
-    <img src="Pictures/popup_dict.PNG" width="25%" alt="popup">
-    <img src="Pictures/appearance.PNG" width="25%" alt="appearance">
-    <img src="Pictures/anki_view.PNG" width="25%" alt="anki">
-    <img src="Pictures/dictionary_view.PNG" width="25%" alt="dictionary">
-</p>
+**If your device runs iOS 18 or later, use the official app** from the [App Store](https://apps.apple.com/app/hoshi-reader/id6758244332) or its TestFlight instead.
 
-## Download
-[![App Store](https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg)](https://apps.apple.com/app/hoshi-reader/id6758244332)
+## For jailbroken (rooted) devices only
 
-If you'd like to try out features early consider joining the TestFlight Beta
+The builds are **fakesigned, not signed by Apple**. A stock iPhone or iPad will refuse to install them.
 
-[![TestFlight](https://img.shields.io/badge/TestFlight-Join%20Beta-blue?logo=testflight&style=for-the-badge)](https://testflight.apple.com/join/G6KHqNAC)
-## Features
+You need:
+- iOS 17 (developed on an iPad 6 with iOS 17.7.10)
+- a jailbreak, such as palera1n
+- [AppSync Unified](https://github.com/akemin-dayo/AppSync), which lets iOS accept fakesigned apps
 
-<div align="left">
+Install the `.ipa` from the [Releases](../../releases) page by opening it in Filza on the device, or from a computer:
 
-- **Vertical** (縦書き) and horizontal (横書き) text
-- Yomitan-like pop-up dictionary with **deinflection support**
-- Support for **all** Yomitan term, frequency and pitch dictionaries
-- **Audio support** for Yomitan online and **local audio** sources made for Ankiconnect Android
-- **AnkiMobile integration** with one-click mining
-- Support for all core handlebars used by [Lapis](https://github.com/donkuri/lapis)
-- **ッツ Reader sync**
-- **Reading statistics**
-- Dictionary search
-- Bookshelves
-- Custom themes, fonts and css
+```
+ideviceinstaller install HoshiReader-ios17.ipa
+```
 
-</div>
-</div>
+On a semi-tethered jailbreak, apps installed this way won't open after a full reboot until you re-jailbreak.
 
-## Development
+## Version
 
-1. Clone the repository.
-2. Open `HoshiReader.xcodeproj` in Xcode.
+| | |
+|---|---|
+| Based on | Hoshi Reader **1.5.0**, upstream `main` at [`0bbdfc2`](https://github.com/Manhhao/Hoshi-Reader/commit/0bbdfc24224dcc584bedbf71b8e8302d38069d40) (2026-11-13) |
+| Branch | `ios17` |
+| hoshidicts | [`34074bd`](https://github.com/Manhhao/hoshidicts/commit/34074bdfabd46f18195fc085cd56659871a12cd9), with its platform minimum lowered to iOS 17 at build time |
 
-## Contributing
+## Changes from upstream
 
-If you're planning on contributing a feature or significant change, please open an issue or message me on Discord first.
+- Deployment target lowered from iOS 18.0 / 18.6 to **17.0** (app and Share Extension).
+- The tab bar uses the iOS 17 `.tabItem` form instead of the iOS 18 `Tab` syntax. It looks the same.
+- iOS 18-only APIs are gated behind availability checks, with iOS 17 fallbacks:
 
-## Libraries
+| Feature | iOS 18+ | iOS 17 |
+|---|---|---|
+| Reader sheets (appearance, contents, read-along) | Custom sheet size | Standard sheet sizes |
+| Opening a gallery image | Zoom transition | Standard full-screen transition |
+| Opening a bookshelf | Zoom transition | Standard push transition |
+| Reading-time chart paging | Scroll phase and geometry tracking | Scroll-position binding |
 
-| Name | License |
-| :--- | :--- |
-| [hoshidicts](https://github.com/Manhhao/hoshidicts) | GPL-3.0 |
-| [EPUBKit](https://github.com/witekbobrowski/EPUBKit) | MIT |
-| [SwiftUI Introspect](https://github.com/siteline/swiftui-introspect) | MIT |
-| [SwiftLAME](https://github.com/hidden-spectrum/SwiftLAME) | LGPL-2.1 |
+Everything newer than iOS 18 was already behind availability checks upstream and is unchanged. On iOS 18 and later this build behaves like upstream.
 
-## Attribution
+## Building
 
-| Name | Description | License |
-| :--- | :--- | :--- |
-| [Ankiconnect Android](https://github.com/KamWithK/AnkiconnectAndroid) | Local Audio implementation | GPL-3.0 |
-| [Yomitan](https://github.com/yomidevs/yomitan) | Various code from pop-up dictionary | GPL-3.0 |
-| [ッツ Ebook Reader](https://github.com/ttu-ttu/ebook-reader) | Statistics | BSD-3 |
-| [JMdict for Yomitan](https://github.com/yomidevs/jmdict-yomitan) | Recommended term dictionary | CC-BY-SA-4.0 |
-| [Jiten](https://github.com/Sirush/Jiten) | Recommended frequency dictionary | CC BY-SA 4.0 |
-| [Kanji alive](https://github.com/kanjialive/kanji-data-media) | Default audio source | CC-BY-4.0 |
-| [Tofugu/WaniKani Audio](https://github.com/tofugu/japanese-vocabulary-pronunciation-audio) | Default audio source | CC-BY-SA-4.0 |
+[`.github/workflows/build-ios17.yml`](.github/workflows/build-ios17.yml) builds it on a GitHub-hosted Mac with no Apple account:
 
-## Issues
+1. Resolves the Swift packages and lowers hoshidicts' platform minimum to iOS 17.
+2. Builds a Release build with code signing disabled.
+3. Fakesigns it with `ldid`, keeping the app's memory entitlements.
+4. Publishes the `.ipa` as a pre-release.
 
-Please open an issue [here](https://github.com/Manhhao/Hoshi-Reader/issues) or in the TMW thread.
+It runs on every push to `ios17`, or by hand from the Actions tab.
 
-## Special Thanks
+## Credits and license
 
-* **[TheMoeWay](https://learnjapanese.moe/)** - Enabling me to start learning real Japanese through immersion.
-* **[Yomitan](https://github.com/yomidevs/yomitan)** - For serving as an invaluable tool and the primary inspiration for the pop-up dictionary.
-* **[Ankiconnect Android](https://github.com/KamWithK/AnkiconnectAndroid)** - For providing a great mining experience on Android, which this project aims to replicate.
-* **[ッツ Ebook Reader](https://github.com/ttu-ttu/ebook-reader)** - Inspiring the core reading experience.
-* **[星街すいせい (Hoshimachi Suisei)](https://www.youtube.com/@HoshimachiSuisei)** - For being my motivation behind learning Japanese and giving the project a name (星読み).
+Hoshi Reader is made by [Manhhao](https://github.com/Manhhao). Please support the original project ([Ko-fi](https://ko-fi.com/manhhao), [GitHub Sponsors](https://github.com/sponsors/Manhhao)). Report problems that also happen in the official app [upstream](https://github.com/Manhhao/Hoshi-Reader/issues). Problems specific to iOS 17 belong here, not upstream.
 
-## License
-
-Distributed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for more information.
+Licensed under the [GNU GPL v3.0](LICENSE), like upstream. Library licenses are listed in the [upstream README](https://github.com/Manhhao/Hoshi-Reader#libraries).
