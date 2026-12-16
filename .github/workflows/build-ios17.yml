@@ -91,7 +91,10 @@ jobs:
 
       - name: Fakesign with ldid
         run: |
-          brew install ldid
+          # ldid straight from its release (Homebrew hangs on these runners), checked against its SHA-256.
+          curl -fsSL -o "$RUNNER_TEMP/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          echo "d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6  $RUNNER_TEMP/ldid" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/ldid" && export PATH="$RUNNER_TEMP:$PATH"
           APP="$DERIVED/Build/Products/Release-iphoneos/Hoshi Reader.app"
           # Inner bundles first, then the app itself with its entitlements.
           find "$APP" -name "*.dylib" -o -name "*.framework" -type d | while read -r f; do
