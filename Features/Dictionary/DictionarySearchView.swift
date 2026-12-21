@@ -596,15 +596,3 @@ fileprivate struct SearchResetInset: View {
         self.isResettingTextField = isResettingTextField
     }
 }
-
-private extension View {
-    /// `searchFocused(_:)` is iOS 18+.
-    @ViewBuilder
-    func searchFocusedIfAvailable(_ binding: FocusState<Bool>.Binding) -> some View {
-        if #available(iOS 18.0, *) {
-            searchFocused(binding)
-        } else {
-            self
-        }
-    }
-}

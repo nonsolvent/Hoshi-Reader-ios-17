@@ -17,7 +17,6 @@ struct StatisticsView: View {
         NavigationStack {
             GeometryReader { proxy in
                 if proxy.size.width > max(700, proxy.size.height) {
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
                     if #available(iOS 27.1, *) {
                         ArrangementView {
                             goalList
@@ -31,12 +30,6 @@ struct StatisticsView: View {
                             readingList
                         }
                     }
-#else
-                    HStack(spacing: 0) {
-                        goalList
-                        readingList
-                    }
-#endif
                 } else {
                     List {
                         goalSection

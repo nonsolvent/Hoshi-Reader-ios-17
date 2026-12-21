@@ -532,15 +532,3 @@ struct SteppedSlider: View {
         .foregroundStyle(.secondary)
     }
 }
-
-private extension View {
-    /// `containerBackground(_:for: .navigation)` is iOS 18+.
-    @ViewBuilder
-    func clearNavigationContainerBackground() -> some View {
-        if #available(iOS 18.0, *) {
-            containerBackground(.clear, for: .navigation)
-        } else {
-            self
-        }
-    }
-}

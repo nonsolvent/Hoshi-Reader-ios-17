@@ -231,12 +231,10 @@ final class ReaderViewController: UIViewController {
             }
         }
         infoLabel.bounds.size = CGSize(width: infoWidth.constant, height: infoHeight.constant)
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.2, *), let x = viewModel?.progressX {
             infoLabel.center = CGPoint(x: x, y: bottomBar.layoutFrame.midY)
             return
         }
-#endif
         guard infoPlaceholder.window != nil else { return }
         let offset = showsScrubber && infoLabel.text?.isEmpty == false ? (ReaderScrubber.height + ReaderScrubber.spacing) / 2 : 0
         let center = infoCenter(in: infoLabel.superview)
@@ -268,16 +266,10 @@ final class ReaderViewController: UIViewController {
             trackY = infoLabel.text?.isEmpty == false
                 ? infoLabel.convert(infoLabel.bounds, to: scrubberContainer).minY - ReaderScrubber.spacing - ReaderScrubber.height / 2
                 : infoCenter(in: scrubberContainer).y
+        } else if #available(iOS 27.2, *), viewModel?.progressX != nil || verticalBar {
+            trackY = view.convert(bottomBar.layoutFrame, to: scrubberContainer).midY
         } else {
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
-            if #available(iOS 27.2, *), viewModel?.progressX != nil || verticalBar {
-                trackY = view.convert(bottomBar.layoutFrame, to: scrubberContainer).midY
-            } else {
-                return
-            }
-#else
             return
-#endif
         }
         scrubber.view.frame = CGRect(x: bounds.minX, y: trackY - 30, width: bounds.width, height: 60)
         
@@ -301,24 +293,20 @@ final class ReaderViewController: UIViewController {
     private func updateProgressX() {
         guard let viewModel else { return }
         var x: CGFloat?
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.2, *), let fold {
             let bar = bottomBar.layoutFrame
             guard bar.width > 0 else { return }
             x = UserConfig.shared.verticalWriting ? (fold.maxX + bar.maxX) / 2 : (bar.minX + fold.minX) / 2
         }
-#endif
         if viewModel.progressX != x {
             viewModel.progressX = x
         }
     }
     
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
     @available(iOS 27.2, *)
     private var bottomBar: UILayoutGuide {
         view.layoutGuide(for: .bar(onEdge: UIRectEdge.bottom))
     }
-#endif
     
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
@@ -328,7 +316,6 @@ final class ReaderViewController: UIViewController {
     @available(iOS 26.0, *)
     override func updateProperties() {
         super.updateProperties()
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         guard #available(iOS 27.1, *) else {
             return
         }
@@ -348,7 +335,6 @@ final class ReaderViewController: UIViewController {
         verticalBar = vertical
         updateBars()
         navigationItem.leadingItemGroups = vertical ? [closeItem.creatingFixedGroup()] : []
-#endif
     }
     
     func setReaderScrollView(_ scrollView: UIScrollView) {
@@ -420,12 +406,10 @@ final class ReaderViewController: UIViewController {
         
         var region: CGRect?
         var occlusions: [CGRect] = []
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.1, *) {
             region = view.reservedRegions(kind: .division).first { $0.isActive && $0.frame.height > $0.frame.width }?.frame
             occlusions = view.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
         }
-#endif
         var width = region?.width ?? 0
         if region == nil, UserConfig.shared.readerSpread, traitCollection.userInterfaceIdiom == .pad, view.bounds.width > view.bounds.height {
             width = 48

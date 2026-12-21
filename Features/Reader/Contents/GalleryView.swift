@@ -67,27 +67,6 @@ struct GalleryView: View {
     }
 }
 
-private extension View {
-    /// iOS 18+: zoom from the tapped image. iOS 17: the default full-screen cover transition.
-    @ViewBuilder
-    func zoomTransition(sourceID: Int, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18.0, *) {
-            navigationTransition(.zoom(sourceID: sourceID, in: namespace))
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder
-    func zoomTransitionSource(id: Int, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18.0, *) {
-            matchedTransitionSource(id: id, in: namespace)
-        } else {
-            self
-        }
-    }
-}
-
 private struct GalleryStrip: View {
     let images: [URL]
     @Binding var selection: Int

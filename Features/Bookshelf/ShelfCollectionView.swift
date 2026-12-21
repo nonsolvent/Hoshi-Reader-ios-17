@@ -121,7 +121,14 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<String, Item>!
     
+    private let menuShadowHider = MenuShadowHider()
+    
     private lazy var overflowItems = UIDeferredMenuElement.uncached { [unowned self] completion in
+        // iOS 17 with Reduce Motion: the menu fades in without a shadow, which then pops in. Leave it out.
+        if #unavailable(iOS 18.0), UIAccessibility.isReduceMotionEnabled {
+            menuShadowHider.start()
+        }
+        
         let select = UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle")) { [unowned self] _ in
             setEditing(true, animated: true)
         }
@@ -146,11 +153,9 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
         if #available(iOS 26.0, *) {
             item.sharesBackground = false
         }
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.0, *) {
             item.visibilityPriority = .high
         }
-#endif
         return item
     }()
     private lazy var doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [unowned self] _ in
@@ -266,13 +271,11 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     @available(iOS 26.0, *)
     override func updateProperties() {
         super.updateProperties()
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
         if #available(iOS 27.1, *), traitCollection.verticalBarEdge != .unspecified {
             navigationItem.navigationBarMinimization.minimizationBehavior = .onScrollDown
             navigationItem.navigationBarMinimization.restorationBehavior = .atScrollEdge
             navigationItem.navigationBarMinimization.safeAreaAdjustment = .disabled
         }
-#endif
     }
     
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
@@ -528,13 +531,12 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
             shelf.setEditing(true, animated: false)
         }
         
-        // iOS 18+: zoom from the shelf cell. iOS 17: the standard push transition.
         if #available(iOS 18.0, *) {
             shelf.preferredTransition = .zoom { [weak self] _ in
                 guard let self, let item = dataSource.snapshot().itemIdentifiers.first(where: { $0.shelf == section.id }), let indexPath = dataSource.indexPath(for: item) else {
                     return nil
                 }
-
+            
                 return collectionView.cellForItem(at: indexPath)?.contentView
             }
         }
@@ -1268,7 +1270,7 @@ nonisolated struct ShelfFold: Equatable {
     
     func fitting(minimum: CGFloat, spacing: CGFloat) -> ShelfFold {
         let counts = spans.map { max(1, Int(($0 + spacing) / (minimum + spacing))) }
-        let width = zip(spans, counts).map { (span: CGFloat, count: Int) -> CGFloat in (span - CGFloat(count - 1) * spacing) / CGFloat(count) }.min()!
+        let width = zip(spans, counts).map { ($0 - CGFloat($1 - 1) * spacing) / CGFloat($1) }.min()!
         
         var fold = self
         fold.counts = counts
@@ -1287,11 +1289,9 @@ nonisolated struct ShelfFold: Equatable {
     }
     
     func columns(spacing: CGFloat) -> (widths: [CGFloat], gaps: [CGFloat]) {
-        let widths: [CGFloat] = [0, 1].flatMap { (page: Int) -> [CGFloat] in
-            let width: CGFloat = (spans[page] - CGFloat(counts[page] - 1) * spacing) / CGFloat(counts[page])
-            return Array(repeating: width, count: counts[page])
+        let widths = [0, 1].flatMap { page in
+            Array(repeating: (spans[page] - CGFloat(counts[page] - 1) * spacing) / CGFloat(counts[page]), count: counts[page])
         }
-        let gaps: [CGFloat] = (1..<widths.count).map { (index: Int) -> CGFloat in index == counts[0] ? gap + 32 : spacing }
-        return (widths, gaps)
+        return (widths, (1..<widths.count).map { $0 == counts[0] ? gap + 32 : spacing })
     }
 }

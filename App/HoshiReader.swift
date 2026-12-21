@@ -23,13 +23,8 @@ struct HoshiReaderApp: App {
     private var shortcutHandler = ShortcutHandler.shared
     
     init() {
-        // iOS 17 only: iOS 18+ shows the iPad tabs at the top instead. Keep the bottom tab bar blurred in
-        // both states, as on iOS 18+/26, so it no longer switches between transparent and blurred.
         if #unavailable(iOS 18.0) {
-            let appearance = UITabBarAppearance()
-            appearance.configureWithDefaultBackground()
-            UITabBar.appearance().standardAppearance = appearance
-            UITabBar.appearance().scrollEdgeAppearance = appearance
+            IOS17Appearance.configureTabBar()
         }
     }
     

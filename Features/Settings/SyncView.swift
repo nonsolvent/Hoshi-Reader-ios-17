@@ -27,7 +27,7 @@ struct SyncView: View {
                     "Provider",
                     selection: Binding(
                         get: { userConfig.syncProvider },
-                        set: { changeProvider($0) }  // a closure, not the method itself: Swift 6.3 crashes making the @isolated(any) thunk for that
+                        set: changeProvider
                     )
                 ) {
                     Text("Google Drive").tag(SyncProvider.gdrive)

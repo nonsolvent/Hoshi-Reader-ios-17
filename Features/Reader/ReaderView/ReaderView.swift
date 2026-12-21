@@ -166,18 +166,6 @@ struct ReaderSheetSizing: PresentationSizing {
     }
 }
 
-extension View {
-    /// iOS 18+: custom sheet size. iOS 17: the sheet's own detents apply.
-    @ViewBuilder
-    func readerSheetSizing(container: CGSize) -> some View {
-        if #available(iOS 18.0, *) {
-            presentationSizing(ReaderSheetSizing(container: container))
-        } else {
-            self
-        }
-    }
-}
-
 struct ReaderView: View {
     @Environment(\.dismissReader) private var dismissReader
     @Environment(\.readerViewController) private var readerViewController

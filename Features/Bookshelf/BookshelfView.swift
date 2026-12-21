@@ -20,7 +20,6 @@ struct BookshelfView: View {
     @State private var focusDictionarySearch = false
     @State private var setInitialTab = false
     @State private var fold: ShelfFold?
-    @State private var shelfGeometry = ShelfGeometry(width: 0, fold: nil)
     @State private var isShelfVisible = false
     @State private var isSelecting = false
     @State private var dictionaryRoute = DictionaryRoute()
@@ -35,23 +34,7 @@ struct BookshelfView: View {
     @Binding var pendingTab: Int?
     
     var body: some View {
-        TabView(selection: tabSelection) {
-            booksTab
-            .tabItem { Label("Books", systemImage: "books.vertical") }
-            .tag(0)
-            
-            dictionaryTab
-            .tabItem { Label("Dictionary", systemImage: "character.magnify.ja") }
-            .tag(1)
-            
-            statisticsTab
-            .tabItem { Label("Statistics", systemImage: "chart.bar.xaxis") }
-            .tag(2)
-            
-            settingsTab
-            .tabItem { Label("Settings", systemImage: "gearshape") }
-            .tag(3)
-        }
+        tabs
         .onChange(of: selectedBook) { old, new in
             if let book = new {
                 let presented = readerWindow.present(content: {
@@ -65,7 +48,7 @@ struct BookshelfView: View {
                 if !presented {
                     selectedBook = nil
                 }
-            } else if case .some = old {
+            } else if old != nil {
                 viewModel.loadBooks()
                 readerWindow.dismiss()
             }
@@ -87,7 +70,7 @@ struct BookshelfView: View {
         }
         .onChange(of: pendingImportURL) { _, url in
             if let url {
-                if ["colpkg", "apkg"].contains(url.pathExtension) {
+                if url.pathExtension == "colpkg" || url.pathExtension == "apkg" {
                     do {
                         try AnkiSyncManager.shared.importBackup(from: url)
                     } catch {
@@ -141,6 +124,165 @@ struct BookshelfView: View {
         }
     }
     
+    @ViewBuilder
+    private var tabs: some View {
+        if #available(iOS 18.0, *) {
+            TabView(selection: tabSelection) {
+                Tab("Books", systemImage: "books.vertical", value: 0) {
+                    booksTab
+                }
+            
+                Tab("Dictionary", systemImage: "character.magnify.ja", value: 1) {
+                    dictionaryTab
+                }
+            
+                Tab("Statistics", systemImage: "chart.bar.xaxis", value: 2) {
+                    statisticsTab
+                }
+            
+                Tab("Settings", systemImage: "gearshape", value: 3) {
+                    settingsTab
+                }
+            }
+        } else {
+            IOS17TabView(selection: tabSelection, books: booksTab, dictionary: dictionaryTab, statistics: statisticsTab, settings: settingsTab)
+        }
+    }
+    
+    private var tabSelection: Binding<Int> {
+        Binding(get: { selectedTab }, set: { newTab in
+            if newTab == 1 && selectedTab == 1 {
+                focusDictionarySearch.toggle()
+            }
+            selectedTab = newTab
+        })
+    }
+    
+    private var booksTab: some View {
+        ZStack {
+            Color.clear
+                .onGeometryChangeWithOld(for: ShelfGeometry.self) { proxy in
+                    if #available(iOS 27.1, *), let region = proxy.reservedRegions(kind: .division).first(where: { $0.isActive && $0.frame.height > $0.frame.width }) {
+                        return ShelfGeometry(width: proxy.size.width, fold: ShelfFold(width: proxy.size.width, frame: region.frame))
+                    }
+                    return ShelfGeometry(width: proxy.size.width, fold: nil)
+                } action: { old, new in
+                    let moved = old.fold != nil && new.fold != nil && old.fold?.leading != new.fold?.leading
+                    withAnimation(isShelfVisible && !moved && old.width == new.width ? .snappy : nil) {
+                        fold = new.fold
+                    }
+                }
+            ShelfCollectionView(
+                viewModel: viewModel,
+                fold: fold,
+                onRefresh: userConfig.enableSync && GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider) ? { await viewModel.loadGoogleDriveBooks() } : nil,
+                onSelect: openBook,
+                onMatch: { sasayakiBook = $0 },
+                onSelectingChange: { selecting in
+                    withAnimation {
+                        isSelecting = selecting
+                    }
+                }
+            )
+            .ignoresSafeArea()
+        }
+        .toolbar(isSelecting ? .hidden : .visible, for: .tabBar)
+        .onDisappear {
+            isShelfVisible = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SyncStorage.booksChangedNotification)) { _ in
+            viewModel.scheduleReload()
+        }
+        .onAppear {
+            isShelfVisible = true
+            viewModel.loadBooks()
+            Task {
+                if userConfig.enableSync && GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider) && !didLoadGDrive {
+                    await viewModel.loadGoogleDriveBooks(suppressOfflineErrors: true)
+                    didLoadGDrive = true
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $viewModel.isImporting,
+            allowedContentTypes: [.epub],
+            allowsMultipleSelection: true,
+            onCompletion: viewModel.importBooks
+        )
+        .sheet(item: $sasayakiBook) { book in
+            SasayakiMatchView(book: book, viewModel: viewModel)
+        }
+    }
+    
+    private var dictionaryTab: some View {
+        NavigationStack {
+            DictionarySearchView(
+                initialQuery: dictionaryRoute.query,
+                shouldFocus: focusDictionarySearch
+            )
+            .id(dictionaryRoute.id)
+        }
+    }
+    
+    private var statisticsTab: some View {
+        StatisticsView()
+    }
+    
+    private var settingsTab: some View {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            List(selection: $settingsRoute) {
+                NavigationLink(value: SettingsRoute.dictionaries) {
+                    Label("Dictionaries", systemImage: "character.book.closed.ja")
+                }
+                NavigationLink(value: SettingsRoute.anki) {
+                    Label("Anki", systemImage: "tray.full")
+                }
+                NavigationLink(value: SettingsRoute.appearance) {
+                    Label("Appearance", systemImage: "paintpalette")
+                }
+                NavigationLink(value: SettingsRoute.advanced) {
+                    Label("Advanced", systemImage: "gearshape.2")
+                }
+                
+                Section {
+                    Link(destination: URL(string: "https://github.com/Manhhao/Hoshi-Reader/issues")!) {
+                        Label("Report an Issue", systemImage: "exclamationmark.bubble")
+                    }
+                    .foregroundStyle(.tint)
+                    NavigationLink(value: SettingsRoute.about) {
+                        Label("About", systemImage: "info.circle")
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+        } detail: {
+            NavigationStack {
+                switch settingsRoute {
+                case .dictionaries:
+                    DictionaryView()
+                case .anki:
+                    AnkiView()
+                case .appearance:
+                    AppearanceView(userConfig: userConfig, showDismiss: false)
+                case .advanced:
+                    AdvancedView()
+                case .about:
+                    AboutView()
+                case nil:
+                    EmptyView()
+                }
+            }
+            .id(settingsRoute)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .ignoresSafeArea(edges: .top)
+        .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
+            if sizeClass == .regular && settingsRoute == nil {
+                settingsRoute = .appearance
+            }
+        }
+    }
+    
     private func openBook(_ book: BookMetadata) {
         if book.epub == nil {
             viewModel.downloadBook(book) { downloaded in
@@ -171,181 +313,4 @@ private struct DictionaryRoute {
 nonisolated private struct ShelfGeometry: Equatable {
     let width: CGFloat
     let fold: ShelfFold?
-}
-
-private extension BookshelfView {
-    // body is split into these properties so Swift 6.3 with C++ interop can type-check it: closures in a
-    // SwiftUI body share one type-checking budget, and the whole body together exceeded it.
-
-    var tabSelection: Binding<Int> {
-        Binding(get: { selectedTab }, set: { newTab in
-            if newTab == 1, selectedTab == 1 {
-                focusDictionarySearch.toggle()
-            }
-            selectedTab = newTab
-        })
-    }
-
-    var booksTab: some View {
-    Group {
-        ZStack {
-            Color.clear
-                .onGeometryChange(for: ShelfGeometry.self) { proxy in
-#if !NO_IOS27_SDK  // iOS 27 SDK (Xcode 27) only: skipped by the iOS 17 workflow build
-                    if #available(iOS 27.1, *), let region = proxy.reservedRegions(kind: .division).first(where: { $0.isActive && $0.frame.height > $0.frame.width }) {
-                        return ShelfGeometry(width: proxy.size.width, fold: ShelfFold(width: proxy.size.width, frame: region.frame))
-                    }
-#endif
-                    return ShelfGeometry(width: proxy.size.width, fold: nil)
-                } action: { (new: ShelfGeometry) in
-                    // The (old, new) variant of onGeometryChange is iOS 18+; this one goes back to iOS 16.
-                    let old = shelfGeometry
-                    shelfGeometry = new
-                    shelfGeometryChanged(from: old, to: new)
-                }
-            ShelfCollectionView(
-                viewModel: viewModel,
-                fold: fold,
-                onRefresh: shelfRefresh,
-                onSelect: openBook,
-                onMatch: { sasayakiBook = $0 },
-                onSelectingChange: { selecting in
-                    withAnimation {
-                        isSelecting = selecting
-                    }
-                }
-            )
-            .ignoresSafeArea()
-        }
-        .toolbar(isSelecting ? .hidden : .visible, for: .tabBar)
-        .onDisappear {
-            isShelfVisible = false
-        }
-        .onReceive(NotificationCenter.default.publisher(for: SyncStorage.booksChangedNotification)) { _ in
-            viewModel.scheduleReload()
-        }
-        .onAppear {
-            isShelfVisible = true
-            viewModel.loadBooks()
-            Task {
-                if userConfig.enableSync, GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider), !didLoadGDrive {
-                    await viewModel.loadGoogleDriveBooks(suppressOfflineErrors: true)
-                    didLoadGDrive = true
-                }
-            }
-        }
-        .fileImporter(
-            isPresented: $viewModel.isImporting,
-            allowedContentTypes: [.epub],
-            allowsMultipleSelection: true,
-            onCompletion: viewModel.importBooks
-        )
-        .sheet(item: $sasayakiBook) { book in
-            SasayakiMatchView(book: book, viewModel: viewModel)
-        }
-    }
-    }
-
-    var dictionaryTab: some View {
-    Group {
-        NavigationStack {
-            DictionarySearchView(
-                initialQuery: dictionaryRoute.query,
-                shouldFocus: focusDictionarySearch
-            )
-            .id(dictionaryRoute.id)
-        }
-    }
-    }
-
-    var statisticsTab: some View {
-    Group {
-        StatisticsView()
-    }
-    }
-
-    var settingsTab: some View {
-    Group {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
-            settingsSidebar
-        } detail: {
-            NavigationStack {
-                switch settingsRoute {
-                case .dictionaries:
-                    DictionaryView()
-                case .anki:
-                    AnkiView()
-                case .appearance:
-                    AppearanceView(userConfig: userConfig, showDismiss: false)
-                case .advanced:
-                    AdvancedView()
-                case .about:
-                    AboutView()
-                case nil:
-                    EmptyView()
-                }
-            }
-            .id(settingsRoute)
-        }
-        .navigationSplitViewStyle(.balanced)
-        .ignoresSafeArea(edges: .top)
-        .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-            if case .regular? = sizeClass, case .none = settingsRoute {  // `if case`: C++ interop makes `==` on optionals untypeable here
-                settingsRoute = .appearance
-            }
-        }
-    }
-    }
-
-    // The settings sidebar, kept out of `body` so Swift 6.3 with C++ interop can type-check it.
-    var settingsSidebar: some View {
-        List(selection: $settingsRoute) {
-            NavigationLink(value: SettingsRoute.dictionaries) {
-                Label("Dictionaries", systemImage: "character.book.closed.ja")
-            }
-            NavigationLink(value: SettingsRoute.anki) {
-                Label("Anki", systemImage: "tray.full")
-            }
-            NavigationLink(value: SettingsRoute.appearance) {
-                Label("Appearance", systemImage: "paintpalette")
-            }
-            NavigationLink(value: SettingsRoute.advanced) {
-                Label("Advanced", systemImage: "gearshape.2")
-            }
-                        
-            Section {
-                Link(destination: URL(string: "https://github.com/Manhhao/Hoshi-Reader/issues")!) {
-                    Label("Report an Issue", systemImage: "exclamationmark.bubble")
-                }
-                .foregroundStyle(.tint)
-                NavigationLink(value: SettingsRoute.about) {
-                    Label("About", systemImage: "info.circle")
-                }
-            }
-        }
-        .navigationTitle("Settings")
-    }
-
-    // Kept out of `body` for the same reason as shelfGeometryChanged below.
-    var shelfRefresh: (() async -> Void)? {
-        guard userConfig.enableSync, GoogleDriveAuth.shared.isAuthenticated(for: userConfig.syncProvider) else {
-            return nil
-        }
-        return { await viewModel.loadGoogleDriveBooks() }
-    }
-
-    // Kept out of `body`: inside it, Swift 6.3 with C++ interop times out type-checking this logic.
-    func shelfGeometryChanged(from old: ShelfGeometry, to new: ShelfGeometry) {
-        var moved = false
-        if let oldLeading = old.fold?.leading, let newLeading = new.fold?.leading {
-            moved = oldLeading != newLeading
-        }
-        var animation: Animation? = nil
-        if isShelfVisible && !moved && old.width == new.width {
-            animation = .snappy
-        }
-        withAnimation(animation) {
-            fold = new.fold
-        }
-    }
 }
