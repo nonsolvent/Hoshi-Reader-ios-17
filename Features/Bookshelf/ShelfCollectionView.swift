@@ -146,7 +146,7 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     }
     
     private var menuVariant = 1
-    private lazy var variantItem = UIBarButtonItem(title: "1", primaryAction: UIAction(title: "1") { [unowned self] _ in
+    private lazy var variantItem: UIBarButtonItem = UIBarButtonItem(title: "1", primaryAction: UIAction(title: "1") { [unowned self] _ in
         menuVariant = menuVariant % 4 + 1
         variantItem.title = String(menuVariant)
     })
