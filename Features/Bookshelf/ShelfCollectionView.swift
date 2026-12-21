@@ -59,10 +59,15 @@ struct ShelfCollectionView: UIViewControllerRepresentable {
         }
         
         if foldChanged {
-            context.animate {
+            let relayout = {
                 for case let shelf as ShelfCollectionViewController in navigation.viewControllers {
                     shelf.relayout()
                 }
+            }
+            if #available(iOS 18.0, *) {
+                context.animate(changes: relayout)
+            } else {
+                relayout()
             }
         }
     }
@@ -116,7 +121,14 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<String, Item>!
     
+    private let menuShadowHider = MenuShadowHider()
+    
     private lazy var overflowItems = UIDeferredMenuElement.uncached { [unowned self] completion in
+        // iOS 17 with Reduce Motion: the menu fades in without a shadow, which then pops in. Leave it out.
+        if #unavailable(iOS 18.0), UIAccessibility.isReduceMotionEnabled {
+            menuShadowHider.start()
+        }
+        
         let select = UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle")) { [unowned self] _ in
             setEditing(true, animated: true)
         }
@@ -519,12 +531,14 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
             shelf.setEditing(true, animated: false)
         }
         
-        shelf.preferredTransition = .zoom { [weak self] _ in
-            guard let self, let item = dataSource.snapshot().itemIdentifiers.first(where: { $0.shelf == section.id }), let indexPath = dataSource.indexPath(for: item) else {
-                return nil
-            }
+        if #available(iOS 18.0, *) {
+            shelf.preferredTransition = .zoom { [weak self] _ in
+                guard let self, let item = dataSource.snapshot().itemIdentifiers.first(where: { $0.shelf == section.id }), let indexPath = dataSource.indexPath(for: item) else {
+                    return nil
+                }
             
-            return collectionView.cellForItem(at: indexPath)?.contentView
+                return collectionView.cellForItem(at: indexPath)?.contentView
+            }
         }
         
         navigationController!.pushViewController(shelf, animated: true)

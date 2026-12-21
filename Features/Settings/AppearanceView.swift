@@ -57,7 +57,7 @@ struct AppearanceView: View {
                     
                     NavigationLink {
                         FontList(userConfig: userConfig)
-                            .containerBackground(.clear, for: .navigation)
+                            .clearNavigationContainerBackground()
                             .toolbar { dismissButton }
                     } label: {
                         LabeledContent("Font", value: userConfig.selectedFont)
@@ -125,7 +125,7 @@ struct AppearanceView: View {
                             }
                         }
                         .navigationTitle("Advanced")
-                        .containerBackground(.clear, for: .navigation)
+                        .clearNavigationContainerBackground()
                         .toolbar { dismissButton }
                     } label: {
                         LabeledContent("Advanced") {
@@ -210,7 +210,7 @@ struct AppearanceView: View {
                                 }
                             }
                             .navigationTitle("Paragraph Mode")
-                            .containerBackground(.clear, for: .navigation)
+                            .clearNavigationContainerBackground()
                             .toolbar { dismissButton }
                         } label: {
                             LabeledContent("Paragraph Mode") {
@@ -371,7 +371,7 @@ struct AppearanceView: View {
                             }
                         }
                         .navigationTitle("Popup")
-                        .containerBackground(.clear, for: .navigation)
+                        .clearNavigationContainerBackground()
                         .toolbar { dismissButton }
                     }
                 }

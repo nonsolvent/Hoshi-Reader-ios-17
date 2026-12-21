@@ -155,6 +155,7 @@ private struct BookLoadFailedView: View {
     }
 }
 
+@available(iOS 18.0, *)
 struct ReaderSheetSizing: PresentationSizing {
     let container: CGSize
     
@@ -632,11 +633,11 @@ struct ReaderView: View {
             case .appearance:
                 AppearanceView(userConfig: userConfig, showDismiss: true)
                     .presentationDetents([.medium])
-                    .presentationSizing(ReaderSheetSizing(container: size))
+                    .readerSheetSizing(container: size)
                     .preferredColorScheme(readerTheme)
             case .contents:
                 ContentsSheet(viewModel: viewModel, readerTheme: readerTheme, backgroundColor: readerBackgroundColor)
-                    .presentationSizing(ReaderSheetSizing(container: size))
+                    .readerSheetSizing(container: size)
             case .statistics:
                 StatisticsSheet(viewModel: viewModel)
                     .presentationDetents([.medium, .large])
@@ -647,7 +648,7 @@ struct ReaderView: View {
                     viewModel.activeSheet = nil
                 }
                 .presentationDetents([.medium])
-                .presentationSizing(ReaderSheetSizing(container: size))
+                .readerSheetSizing(container: size)
             }
         }
         .task(id: viewModel.isTracking) {

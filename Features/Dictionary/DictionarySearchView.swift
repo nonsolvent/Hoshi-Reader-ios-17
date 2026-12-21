@@ -221,7 +221,7 @@ struct DictionarySearchView: View {
         }
         .toolbar(backCount > 0 || forwardCount > 0 ? .hidden : .visible, for: .tabBar)
         .searchable(text: $query, isPresented: $isSearchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(verbatim: ""))
-        .searchFocused($searchFocused)
+        .searchFocusedIfAvailable($searchFocused)
         .textInputAutocapitalization(.never)
         .onSubmit(of: .search) {
             searchFocused = false

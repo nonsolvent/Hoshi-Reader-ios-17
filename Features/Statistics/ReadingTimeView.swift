@@ -69,22 +69,24 @@ struct ReadingTimeView: View {
                     .defaultScrollAnchor(.trailing)
                     .scrollPosition(id: Binding {
                         viewModel.referenceDate
-                    } set: { _ in })
-                    .onScrollPhaseChange { _, phase in
-                        isIdle = phase == .idle
+                    } set: { date in
+                        // iOS 17 has no scroll-phase callbacks: take the page the view settles on.
+                        if #unavailable(iOS 18.0), let date {
+                            viewModel.referenceDate = date
+                        }
+                    })
+                    .pageSettleTracking { idle in
+                        isIdle = idle
                         didScroll = didScroll || !isIdle
                         commitScroll()
-                    }
-                    .onScrollGeometryChange(for: Date?.self) { geometry in
-                        let width = geometry.containerSize.width
-                        let offset = geometry.contentOffset.x + geometry.contentInsets.leading
+                    } page: { offset, width -> Date? in
                         guard width > 0, abs(offset.remainder(dividingBy: width)) < 0.5 else {
                             return nil
                         }
                         let dates = viewModel.referenceDates
                         let index = Int((offset / width).rounded())
                         return dates.indices.contains(index) ? dates[index] : nil
-                    } action: { _, date in
+                    } pageChanged: { date in
                         settledDate = date
                         commitScroll()
                     }

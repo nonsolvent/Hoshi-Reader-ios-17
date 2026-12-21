@@ -22,6 +22,12 @@ struct HoshiReaderApp: App {
     @State private var didFinishLaunch = BookStorage.migrationsComplete
     private var shortcutHandler = ShortcutHandler.shared
     
+    init() {
+        if #unavailable(iOS 18.0) {
+            IOS17Appearance.configureTabBar()
+        }
+    }
+    
     private func startup() async {
         TokenStorage.clearOldKeys()
         await Task.detached(priority: .userInitiated) {

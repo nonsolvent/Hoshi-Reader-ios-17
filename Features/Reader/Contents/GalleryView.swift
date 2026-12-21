@@ -25,7 +25,7 @@ struct GalleryView: View {
                     FullscreenImageView(url: images[position ?? 0], backgroundColor: backgroundColor) {
                         showsViewer = false
                     }
-                    .navigationTransition(.zoom(sourceID: position ?? 0, in: namespace))
+                    .zoomTransition(sourceID: position ?? 0, in: namespace)
                 }
         }
     }
@@ -41,7 +41,7 @@ struct GalleryView: View {
                         } placeholder: {
                             Color.clear
                         }
-                        .matchedTransitionSource(id: index, in: namespace)
+                        .zoomTransitionSource(id: index, in: namespace)
                         .padding(.horizontal, 16)
                         .containerRelativeFrame(.horizontal)
                         .onTapGesture {
