@@ -122,22 +122,11 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     private var dataSource: UICollectionViewDiffableDataSource<String, Item>!
     
     private lazy var overflowItems = UIDeferredMenuElement.uncached { [unowned self] completion in
-        let select = UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle")) { [unowned self] _ in
-            setEditing(true, animated: true)
-        }
-        if groupsShelves {
-            completion([select] + sortActions() + [displayActions()])
-        } else {
-            let reset = UIAction(title: String(localized: "Reset Order"), image: UIImage(systemName: "arrow.counterclockwise"), attributes: viewModel.shelfOrders[title!] == nil ? .disabled : []) { [unowned self] _ in
-                confirm(String(localized: "Reset Order?"), message: String(localized: "This restores the default order on all devices."), actions: [
-                    UIAlertAction(title: String(localized: "Reset"), style: .destructive) { [unowned self] _ in
-                        viewModel.setShelfOrder(nil, name: title!)
-                    }
-                ])
-            }
-            completion([select, UIMenu(options: .displayInline, children: [reset])])
-        }
+        completion(overflowActions())
     }
+    
+    // iOS 17: the system overflow menu only takes a deferred element, and its shadow appears late, so use our own button with a prebuilt menu.
+    private lazy var moreItem = UIBarButtonItem(title: String(localized: "More"), image: UIImage(systemName: "ellipsis.circle"))
     
     private lazy var importItem: UIBarButtonItem = {
         let item = UIBarButtonItem(primaryAction: UIAction(title: String(localized: "Import"), image: UIImage(systemName: "plus")) { [unowned self] _ in
@@ -176,6 +165,34 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
         })
     })
     private lazy var selectAllItem = UIBarButtonItem()
+    
+    private func overflowActions() -> [UIMenuElement] {
+        let select = UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle")) { [unowned self] _ in
+            setEditing(true, animated: true)
+        }
+        if groupsShelves {
+            return [select] + sortActions() + [displayActions()]
+        } else {
+            let reset = UIAction(title: String(localized: "Reset Order"), image: UIImage(systemName: "arrow.counterclockwise"), attributes: viewModel.shelfOrders[title!] == nil ? .disabled : []) { [unowned self] _ in
+                confirm(String(localized: "Reset Order?"), message: String(localized: "This restores the default order on all devices."), actions: [
+                    UIAlertAction(title: String(localized: "Reset"), style: .destructive) { [unowned self] _ in
+                        viewModel.setShelfOrder(nil, name: title!)
+                    }
+                ])
+            }
+            return [select, UIMenu(options: .displayInline, children: [reset])]
+        }
+    }
+    
+    private func updateMoreMenu() {
+        moreItem.menu = withObservationTracking {
+            UIMenu(children: overflowActions())
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.updateMoreMenu()
+            }
+        }
+    }
     
     private var shelfBooks: Set<BookMetadata> {
         Set(order.flatMap(\.books))
@@ -246,6 +263,9 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
         
         toolbarItems = [moveItem, markItem, .flexibleSpace(), deleteItem]
         navigationItem.leftItemsSupplementBackButton = true
+        if #unavailable(iOS 18.0) {
+            updateMoreMenu()
+        }
         updateNavigationItems(animated: false)
         updateRefreshControl()
     }
@@ -571,13 +591,19 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
     }
     
     private func updateNavigationItems(animated: Bool) {
-        navigationItem.additionalOverflowItems = isEditing ? nil : overflowItems
         navigationItem.pinnedTrailingGroup = isEditing ? UIBarButtonItemGroup(barButtonItems: [doneItem], representativeItem: nil) : nil
         navigationController?.setToolbarHidden(!isEditing, animated: animated)
         
-        if groupsShelves {
-            navigationItem.setRightBarButtonItems(isEditing ? [] : [importItem], animated: animated)
+        // The first right item is the outermost one.
+        var trailingItems = groupsShelves ? [importItem] : []
+        if #available(iOS 18.0, *) {
+            navigationItem.additionalOverflowItems = isEditing ? nil : overflowItems
         } else {
+            trailingItems.insert(moreItem, at: 0)
+        }
+        navigationItem.setRightBarButtonItems(isEditing ? [] : trailingItems, animated: animated)
+        
+        if !groupsShelves {
             navigationItem.setLeftBarButtonItems(isEditing ? [selectAllItem] : [], animated: animated)
         }
     }

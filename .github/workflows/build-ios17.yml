@@ -114,12 +114,3 @@ jobs:
         with:
           name: HoshiReader-ios17-ipa
           path: HoshiReader-ios17.ipa
-
-      - name: Publish pre-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="ios17-build-${{ github.run_number }}"
-          gh release create "$TAG" HoshiReader-ios17.ipa --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "iOS 17 build ${{ github.run_number }}" \
-            --notes "Fakesigned build of ${GITHUB_SHA::7} for jailbroken devices with AppSync Unified. Not signed by Apple."
