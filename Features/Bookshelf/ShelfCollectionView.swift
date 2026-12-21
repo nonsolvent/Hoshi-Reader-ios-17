@@ -126,7 +126,13 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
             setEditing(true, animated: true)
         }
         if groupsShelves {
-            completion([select] + sortActions() + [displayActions()])
+            // TEMPORARY test switch for the late menu shadow (issue #1).
+            switch menuVariant {
+            case 2: completion([select] + sortActions())
+            case 3: completion([select, displayActions()])
+            case 4: completion([select])
+            default: completion([select] + sortActions() + [displayActions()])
+            }
         } else {
             let reset = UIAction(title: String(localized: "Reset Order"), image: UIImage(systemName: "arrow.counterclockwise"), attributes: viewModel.shelfOrders[title!] == nil ? .disabled : []) { [unowned self] _ in
                 confirm(String(localized: "Reset Order?"), message: String(localized: "This restores the default order on all devices."), actions: [
@@ -138,6 +144,12 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
             completion([select, UIMenu(options: .displayInline, children: [reset])])
         }
     }
+    
+    private var menuVariant = 1
+    private lazy var variantItem = UIBarButtonItem(title: "1", primaryAction: UIAction(title: "1") { [unowned self] _ in
+        menuVariant = menuVariant % 4 + 1
+        variantItem.title = String(menuVariant)
+    })
     
     private lazy var importItem: UIBarButtonItem = {
         let item = UIBarButtonItem(primaryAction: UIAction(title: String(localized: "Import"), image: UIImage(systemName: "plus")) { [unowned self] _ in
@@ -576,7 +588,7 @@ final class ShelfCollectionViewController: UIViewController, UICollectionViewDel
         navigationController?.setToolbarHidden(!isEditing, animated: animated)
         
         if groupsShelves {
-            navigationItem.setRightBarButtonItems(isEditing ? [] : [importItem], animated: animated)
+            navigationItem.setRightBarButtonItems(isEditing ? [] : [importItem, variantItem], animated: animated)
         } else {
             navigationItem.setLeftBarButtonItems(isEditing ? [selectAllItem] : [], animated: animated)
         }

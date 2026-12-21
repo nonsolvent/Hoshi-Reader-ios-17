@@ -59,7 +59,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
             -clonedSourcePackagesDirPath "$PKGS" -derivedDataPath "$DERIVED" \
             -disableAutomaticPackageResolution -skipPackageUpdates -scmProvider system \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
@@ -122,10 +122,28 @@ jobs:
         run: |
           until [ -e ~/done ]; do sleep 10; done
 
-      - name: Package the simulator app
-        run: ditto -c -k --keepParent "$DERIVED/Build/Products/Release-iphonesimulator/Hoshi Reader.app" HoshiReader-sim.zip
+      - name: Fakesign with ldid
+        run: |
+          # ldid straight from its release (Homebrew hangs on these runners), checked against its SHA-256.
+          curl -fsSL -o "$RUNNER_TEMP/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          echo "d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6  $RUNNER_TEMP/ldid" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/ldid" && export PATH="$RUNNER_TEMP:$PATH"
+          APP="$DERIVED/Build/Products/Release-iphoneos/Hoshi Reader.app"
+          # Inner bundles first, then the app itself with its entitlements.
+          find "$APP" -name "*.dylib" -o -name "*.framework" -type d | while read -r f; do
+            if [ -d "$f" ]; then bin="$f/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$f/Info.plist")"; else bin="$f"; fi
+            ldid -S "$bin"
+          done
+          find "$APP/PlugIns" -name "*.appex" -type d 2>/dev/null | while read -r x; do
+            ldid -S "$x/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$x/Info.plist")"
+          done
+          ldid -S"Hoshi Reader.entitlements" "$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$APP/Info.plist"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry "HoshiReader-ios17.ipa" Payload
+          ls -l HoshiReader-ios17.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HoshiReader-sim
-          path: HoshiReader-sim.zip
+          name: HoshiReader-ios17-ipa
+          path: HoshiReader-ios17.ipa
