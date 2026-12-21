@@ -53,14 +53,18 @@ jobs:
       - name: Build (unsigned)
         run: |
           set -o pipefail
-          xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' \
-            -clonedSourcePackagesDirPath "$PKGS" -derivedDataPath "$DERIVED" \
-            -disableAutomaticPackageResolution -skipPackageUpdates -scmProvider system \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            2>&1 | tee -a build.log | grep -E "error:|warning: .*(iOS 1[78]|available)|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build.log
+          git fetch -q --depth 1 https://github.com/Manhhao/Hoshi-Reader.git 0bbdfc24224dcc584bedbf71b8e8302d38069d40
+          git worktree add -q "$RUNNER_TEMP/upstream" FETCH_HEAD
+          for side in port upstream; do
+            SRC="$GITHUB_WORKSPACE"; [ $side = upstream ] && SRC="$RUNNER_TEMP/upstream"
+            (cd "$SRC" && xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 \
+              -clonedSourcePackagesDirPath "$PKGS" -derivedDataPath "$DERIVED/$side" \
+              -disableAutomaticPackageResolution -skipPackageUpdates -scmProvider system \
+              CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO) \
+              2>&1 | tee -a build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+            ditto -c -k --keepParent "$DERIVED/$side/Build/Products/Release-iphonesimulator/Hoshi Reader.app" sim-$side.zip
+          done
 
       - name: Report compiler errors as annotations
         if: failure()
@@ -116,28 +120,7 @@ jobs:
         run: |
           until [ -e ~/done ]; do sleep 10; done
 
-      - name: Fakesign with ldid
-        run: |
-          # ldid straight from its release (Homebrew hangs on these runners), checked against its SHA-256.
-          curl -fsSL -o "$RUNNER_TEMP/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64
-          echo "99b8c3052c188184e259b9c512f8ceb7c40ca89e44c99bb96b38c4bd635ff4df  $RUNNER_TEMP/ldid" | shasum -a 256 -c -
-          chmod +x "$RUNNER_TEMP/ldid" && export PATH="$RUNNER_TEMP:$PATH"
-          APP="$DERIVED/Build/Products/Release-iphoneos/Hoshi Reader.app"
-          # Inner bundles first, then the app itself with its entitlements.
-          find "$APP" -name "*.dylib" -o -name "*.framework" -type d | while read -r f; do
-            if [ -d "$f" ]; then bin="$f/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$f/Info.plist")"; else bin="$f"; fi
-            ldid -S "$bin"
-          done
-          find "$APP/PlugIns" -name "*.appex" -type d 2>/dev/null | while read -r x; do
-            ldid -S "$x/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$x/Info.plist")"
-          done
-          ldid -S"Hoshi Reader.entitlements" "$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
-          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$APP/Info.plist"
-          mkdir Payload && cp -R "$APP" Payload/
-          zip -qry "HoshiReader-ios17.ipa" Payload
-          ls -l HoshiReader-ios17.ipa
-
       - uses: actions/upload-artifact@v4
         with:
-          name: HoshiReader-ios17-ipa
-          path: HoshiReader-ios17.ipa
+          name: sim-apps
+          path: sim-*.zip
