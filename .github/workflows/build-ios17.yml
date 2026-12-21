@@ -1,0 +1,143 @@
+name: Build iOS 17 IPA (fakesigned)
+
+# Builds an unsigned Release build, fakesigns it with ldid and uploads an .ipa
+# for installing on a jailbroken device with AppSync Unified.
+
+on:
+  push:
+    branches: [ios17]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # publish the .ipa as a pre-release (downloadable without logging in)
+
+concurrency:
+  group: build-ios17
+  cancel-in-progress: true   # a new push cancels older queued or running builds
+
+jobs:
+  build:
+    runs-on: xcode-27  # as upstream builds: Xcode 27
+    timeout-minutes: 120
+    env:
+      PROJECT: Hoshi Reader.xcodeproj
+      SCHEME: Hoshi Reader
+      PKGS: ${{ github.workspace }}/SourcePackages
+      DERIVED: ${{ github.workspace }}/build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i ios
+
+      - name: Resolve Swift packages
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          # -scmProvider system: use the system git; Xcode's built-in one can hang in CI.
+          xcodebuild -resolvePackageDependencies -project "$PROJECT" -scheme "$SCHEME" \
+            -clonedSourcePackagesDirPath "$PKGS" -scmProvider system 2>&1 | tee build.log
+
+      - name: Let hoshidicts build for iOS 17
+        run: |
+          F="$PKGS/checkouts/hoshidicts/Package.swift"
+          sed -i '' 's/\.iOS(\.v18)/.iOS(.v17)/' "$F"
+          grep -n "platforms" "$F"
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -clonedSourcePackagesDirPath "$PKGS" -derivedDataPath "$DERIVED" \
+            -disableAutomaticPackageResolution -skipPackageUpdates -scmProvider system \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee -a build.log | grep -E "error:|warning: .*(iOS 1[78]|available)|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Report compiler errors as annotations
+        if: failure()
+        run: |
+          # Annotations are readable through the public API, unlike job logs.
+          touch build.log; grep -E "^/.*: error: " build.log | sed -E "s#^$GITHUB_WORKSPACE/##" | sort -u | head -40 | \
+            while IFS= read -r line; do
+              file=$(echo "$line" | cut -d: -f1); ln=$(echo "$line" | cut -d: -f2); msg=$(echo "$line" | cut -d: -f5-)
+              echo "::error file=$file,line=$ln::$msg"
+            done
+          grep -E "error:" build.log | grep -vE "^/.*: error: " | sort -u | head -10 | sed 's/^/::error::/'
+          # The log's last lines, for failures that are not compiler errors (hangs, tool errors).
+          tail -30 build.log | sed 's/%/%25/g; s/^/::warning title=build.log tail::/'
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      # On a failed build, keep the runner up for SSH so fixes can be tried with incremental rebuilds.
+      # sshd is key-only, with the GitHub keys of whoever triggered the run; it is reached through a
+      # free Pinggy TCP tunnel (no account; 60-minute limit) whose address is uploaded as the debug-ssh
+      # artifact ("user host port"). The session ends when `touch ~/done` is run, or after 45 minutes.
+      - name: Start debug session
+        if: failure()
+        timeout-minutes: 5
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          curl -fsSL "https://github.com/${GITHUB_ACTOR}.keys" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+          printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-keys-only.conf >/dev/null
+          sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || sudo systemsetup -f -setremotelogin on
+          until nc -z localhost 22; do sleep 1; done
+          nohup ssh -p 443 -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R0:localhost:22 tcp@a.pinggy.io > "$RUNNER_TEMP/pinggy.log" 2>&1 &
+          until URL=$(grep -oE 'tcp://[a-z0-9.-]+:[0-9]+' "$RUNNER_TEMP/pinggy.log" | head -1) && [ -n "$URL" ]; do sleep 2; done
+          HP=${URL#tcp://}
+          echo "$(whoami) ${HP%:*} ${HP##*:}" > debug-ssh.txt
+          cat debug-ssh.txt
+
+      - name: Upload debug session address
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-ssh
+          path: debug-ssh.txt
+          if-no-files-found: ignore
+
+      - name: Wait for debug session
+        if: failure()
+        timeout-minutes: 45
+        run: |
+          until [ -e ~/done ]; do sleep 10; done
+
+      - name: Fakesign with ldid
+        run: |
+          # ldid straight from its release (Homebrew hangs on these runners), checked against its SHA-256.
+          curl -fsSL -o "$RUNNER_TEMP/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64
+          echo "99b8c3052c188184e259b9c512f8ceb7c40ca89e44c99bb96b38c4bd635ff4df  $RUNNER_TEMP/ldid" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/ldid" && export PATH="$RUNNER_TEMP:$PATH"
+          APP="$DERIVED/Build/Products/Release-iphoneos/Hoshi Reader.app"
+          # Inner bundles first, then the app itself with its entitlements.
+          find "$APP" -name "*.dylib" -o -name "*.framework" -type d | while read -r f; do
+            if [ -d "$f" ]; then bin="$f/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$f/Info.plist")"; else bin="$f"; fi
+            ldid -S "$bin"
+          done
+          find "$APP/PlugIns" -name "*.appex" -type d 2>/dev/null | while read -r x; do
+            ldid -S "$x/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$x/Info.plist")"
+          done
+          ldid -S"Hoshi Reader.entitlements" "$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$APP/Info.plist"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry "HoshiReader-ios17.ipa" Payload
+          ls -l HoshiReader-ios17.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HoshiReader-ios17-ipa
+          path: HoshiReader-ios17.ipa
