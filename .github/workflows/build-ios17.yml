@@ -89,6 +89,39 @@ jobs:
           path: build.log
           if-no-files-found: ignore
 
+      # On a failed build, keep the runner up for SSH so fixes can be tried with incremental rebuilds.
+      # sshd is key-only, with the GitHub keys of whoever triggered the run; it is reached through a
+      # free Pinggy TCP tunnel (no account; 60-minute limit) whose address is uploaded as the debug-ssh
+      # artifact ("user host port"). The session ends when `touch ~/done` is run, or after 45 minutes.
+      - name: Start debug session
+        if: failure()
+        timeout-minutes: 5
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          curl -fsSL "https://github.com/${GITHUB_ACTOR}.keys" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+          printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-keys-only.conf >/dev/null
+          sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || sudo systemsetup -f -setremotelogin on
+          until nc -z localhost 22; do sleep 1; done
+          nohup ssh -p 443 -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R0:localhost:22 tcp@a.pinggy.io > "$RUNNER_TEMP/pinggy.log" 2>&1 &
+          until URL=$(grep -oE 'tcp://[a-z0-9.-]+:[0-9]+' "$RUNNER_TEMP/pinggy.log" | head -1) && [ -n "$URL" ]; do sleep 2; done
+          HP=${URL#tcp://}
+          echo "$(whoami) ${HP%:*} ${HP##*:}" > debug-ssh.txt
+          cat debug-ssh.txt
+
+      - name: Upload debug session address
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-ssh
+          path: debug-ssh.txt
+          if-no-files-found: ignore
+
+      - name: Wait for debug session
+        if: failure()
+        timeout-minutes: 45
+        run: |
+          until [ -e ~/done ]; do sleep 10; done
+
       - name: Fakesign with ldid
         run: |
           # ldid straight from its release (Homebrew hangs on these runners), checked against its SHA-256.
