@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26-intel  # Xcode 26.6 (Swift 6.3); GitHub has no Xcode 27, hence NO_IOS27_SDK below
+    runs-on: xcode-27  # upstream needs Xcode 27
     timeout-minutes: 120
     env:
       PROJECT: Hoshi Reader.xcodeproj
@@ -49,11 +49,6 @@ jobs:
           F="$PKGS/checkouts/hoshidicts/Package.swift"
           sed -i '' 's/\.iOS(\.v18)/.iOS(.v17)/' "$F"
           grep -n "platforms" "$F"
-          # Swift 6.2/6.3 can't construct a filled std::optional (used under NO_IOS27_SDK in LookupEngine.swift)
-          H="$PKGS/checkouts/hoshidicts/include/hoshidicts/lookup.hpp"
-          chmod u+w "$H"  # SwiftPM checkouts are read-only
-          printf '\ninline std::optional<std::string> hoshi_optional_string(const std::string& s) { return s; }\n' >> "$H"
-          tail -2 "$H"
 
       - name: Build (unsigned)
         run: |
@@ -64,7 +59,6 @@ jobs:
             -disableAutomaticPackageResolution -skipPackageUpdates -scmProvider system \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) NO_IOS27_SDK' \
             2>&1 | tee -a build.log | grep -E "error:|warning: .*(iOS 1[78]|available)|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
@@ -92,8 +86,8 @@ jobs:
       - name: Fakesign with ldid
         run: |
           # ldid straight from its release (Homebrew hangs on these runners), checked against its SHA-256.
-          curl -fsSL -o "$RUNNER_TEMP/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
-          echo "d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6  $RUNNER_TEMP/ldid" | shasum -a 256 -c -
+          curl -fsSL -o "$RUNNER_TEMP/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64
+          echo "99b8c3052c188184e259b9c512f8ceb7c40ca89e44c99bb96b38c4bd635ff4df  $RUNNER_TEMP/ldid" | shasum -a 256 -c -
           chmod +x "$RUNNER_TEMP/ldid" && export PATH="$RUNNER_TEMP:$PATH"
           APP="$DERIVED/Build/Products/Release-iphoneos/Hoshi Reader.app"
           # Inner bundles first, then the app itself with its entitlements.
